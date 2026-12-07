@@ -19,8 +19,10 @@ const fmt=d=>d?d.split('-').reverse().join('/'):'';
 const slug=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('');
 let S,SP,CUR,BLOB,SRC,HL,LG,P2,HA=0;
 const OB=()=>JSON.parse(localStorage.obras||'[]'),cur=()=>localStorage.obraAtual||'';
-function novaObra(){const n=(prompt('Nome da nova obra:')||'').trim();if(!n)return false;const L=OB();if(!L.includes(n))L.push(n);localStorage.obras=JSON.stringify(L);localStorage.obraAtual=n;return true}
-function editaObra(){const a=cur(),n=prompt('Novo nome da obra (deixe vazio para tirar da lista):',a);if(n===null)return;const t=n.trim(),L=OB().filter(x=>x!=a);if(t){L.push(t);localStorage.obraAtual=t}else localStorage.removeItem('obraAtual');localStorage.obras=JSON.stringify(L)}
+let PN;
+function pedeNome(t,v,ok){modal(`<p class="font-bold">${t}</p><input id="pn" value="${esc(v||'')}" class="${IN}"><div class="grid grid-cols-2 gap-2"><button data-act="pn0" class="h-12 rounded-xl border-2 border-[#1b3321] font-bold">Cancelar</button><button data-act="pn1" class="h-12 rounded-xl bg-[#1b3321] text-white font-bold">OK</button></div>`);PN=ok;setTimeout(()=>$('pn').focus(),80)}
+function novaObra(next){pedeNome('Nome da nova obra:','',n=>{if(!n)return;const L=OB();if(!L.includes(n))L.push(n);localStorage.obras=JSON.stringify(L);localStorage.obraAtual=n;if(next)next()})}
+function editaObra(next){const a=cur();pedeNome('Novo nome da obra (apague o texto para tirar da lista):',a,t=>{const L=OB().filter(x=>x!=a);if(t){L.push(t);localStorage.obraAtual=t}else localStorage.removeItem('obraAtual');localStorage.obras=JSON.stringify(L);if(next)next()})}
 function tabsUI(){const c=cur();$('tabs').innerHTML=OB().map((o,i)=>`<button data-ob="${i}" class="shrink-0 px-4 h-10 rounded-full border-2 text-sm font-bold ${o==c?'bg-[#d3c29b] text-[#1b3321] border-[#d3c29b]':'border-[#d3c29b]'}">${esc(o)}</button>`).join('')+`<button data-act="nova" class="shrink-0 px-4 h-10 rounded-full border-2 border-dashed border-[#d3c29b] text-sm font-bold">+ Obra</button>`+(c?`<button data-act="edob" class="shrink-0 px-3 h-10 text-sm underline">✎</button>`:'')}
 function sigUI(){$('sg').innerHTML=(S.sig?`<img src="${S.sig}" class="h-24 mx-auto">`:'<p class="text-center text-sm text-neutral-500 py-6">Sem assinatura</p>')+`<div class="grid grid-cols-2 gap-2 mt-2"><button data-act="assinar" class="h-11 rounded-lg bg-[#1b3321] text-white font-semibold">✍ ${S.sig?'Assinar de novo':'Assinar'}</button>${S.sig?'<button data-act="limpa" class="h-11 rounded-lg border-2 border-neutral-400 font-semibold">Remover</button>':'<span></span>'}</div>${S.sig?'<p class="text-xs text-neutral-500 mt-1">Assinatura guardada neste aparelho para as próximas fichas.</p>':''}`}
 function assinar(){const o=document.createElement('div');o.id='so';o.className='fixed inset-0 z-[60] bg-white flex flex-col';
@@ -152,14 +154,14 @@ document.addEventListener('click',async e=>{const t=e.target;
   const a=t.closest('[data-a]');if(a&&S){const j=+a.dataset.j,v=S.it[j],n=+a.dataset.a,set=(k,x)=>{v[k]=x;document.querySelector(`[data-j="${j}"][data-k="${k}"]`).value=x};
     v.a=n;if(n){if(!v.d1)set('d1',S.date);if(!v.r&&S.resp)set('r',S.resp)}$('av'+j).innerHTML=btns(j);persist();return}
   const ob=t.closest('[data-ob]');if(ob&&!S){localStorage.obraAtual=OB()[+ob.dataset.ob];tabsUI();return lista()}
-  const i=t.closest('[data-i]');if(i&&!S){if(!cur()&&!novaObra())return;return form(+i.dataset.i)}
+  const i=t.closest('[data-i]');if(i&&!S){const k=+i.dataset.i;if(!cur())return novaObra(()=>{tabsUI();form(k)});return form(k)}
   const x=t.closest('[data-del]');if(x){const[g,k]=x.dataset.del.split(':');if(g=='g'){S.fotos.splice(+k,1);return thumbs()}S.it[g].f.splice(+k,1);return $('ft'+g).innerHTML=thumbH(g)}
   const hb=t.closest('[data-hb]');if(hb)return baixar(HL[+hb.dataset.hb]);
   const hr=t.closest('[data-hr]');if(hr){hr.textContent='Enviando…';try{await enviar(HL[+hr.dataset.hr])}catch(err){alert('Não foi possível enviar: '+err.message)}return hist()}
   const c=t.closest('[data-act]');if(!c)return;const act=c.dataset.act;
   if(act=='menu'){if(confirm('Voltar ao menu? O que você digitou fica salvo como rascunho (a assinatura e as fotos não).'))home()}
   else if(act=='limpa'){S.sig='';localStorage.removeItem('sig');persist();sigUI()}else if(act=='assinar')assinar();else if(act=='sl')P2.clear();else if(act=='sx')fechaSig();else if(act=='sok')okSig();
-  else if(act=='nova'){if(novaObra()){tabsUI();lista()}}else if(act=='edob'){editaObra();tabsUI();lista()}else if(act=='hall'){HA=HA?0:1;hist()}else if(act=='hist')hist();else if(act=='menu0')home();
+  else if(act=='nova')novaObra(()=>{tabsUI();lista()});else if(act=='edob')editaObra(()=>{tabsUI();lista()});else if(act=='pn0')fechar();else if(act=='pn1'){const v=$('pn').value.trim();fechar();PN(v)}else if(act=='hall'){HA=HA?0:1;hist()}else if(act=='hist')hist();else if(act=='menu0')home();
   else if(act=='todos'){S.it.forEach((v,j)=>{if(!v.a){v.a=1;if(!v.d1)v.d1=S.date;if(!v.r&&S.resp)v.r=S.resp;document.querySelector(`[data-j="${j}"][data-k="d1"]`).value=v.d1;document.querySelector(`[data-j="${j}"][data-k="r"]`).value=v.r;$('av'+j).innerHTML=btns(j)}});persist()}else if(act=='salvar')salvar();else if(act=='fechar')fechar();
   else if(act=='novo'){fechar();home()}
   else if(act=='baixar')baixar(CUR,BLOB)
